@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Media Belajar Interaktif</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --card:#ffffff; --ink:#1d1d1f; --muted:#6b6b70;
+    --line:#e4e2dc; --accent:#2f6fed; --accent-soft:#e8effd;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#141416; --card:#1e1e22; --ink:#f2f2f4; --muted:#9a9aa2;
+           --line:#2e2e34; --accent:#7aa2ff; --accent-soft:#232c44; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+  .wrap{max-width:960px;margin:0 auto;padding:48px 20px 64px}
+  header h1{margin:0 0 4px;font-size:clamp(1.6rem,4vw,2.2rem);letter-spacing:-.02em}
+  header p{margin:0;color:var(--muted)}
+  .tools{display:flex;gap:10px;margin:28px 0 8px;flex-wrap:wrap}
+  .tools input{flex:1;min-width:220px;padding:12px 14px;border:1px solid var(--line);
+       border-radius:10px;background:var(--card);color:var(--ink);font-size:1rem}
+  .tools input:focus{outline:2px solid var(--accent);border-color:transparent}
+  .count{align-self:center;color:var(--muted);font-size:.9rem}
+  h2{font-size:1.05rem;margin:32px 0 12px;color:var(--muted);
+     text-transform:uppercase;letter-spacing:.08em}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:18px;display:flex;flex-direction:column;gap:6px;
+        transition:transform .15s,border-color .15s}
+  .card:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .card .icon{font-size:1.8rem;line-height:1}
+  .card .babak{font-size:.75rem;color:var(--accent);font-weight:600;
+        text-transform:uppercase;letter-spacing:.05em}
+  .card a.title{color:var(--ink);text-decoration:none;font-weight:600;font-size:1.1rem}
+  .card a.title:hover{color:var(--accent)}
+  .card .desc{color:var(--muted);font-size:.9rem;flex:1}
+  .row{display:flex;gap:8px;margin-top:8px}
+  .btn{border:0;border-radius:8px;padding:7px 12px;font-size:.85rem;cursor:pointer;
+       text-decoration:none;display:inline-block;font-family:inherit}
+  .btn.open{background:var(--accent);color:#fff}
+  .btn.copy{background:var(--accent-soft);color:var(--accent)}
+  .msg{color:var(--muted);padding:16px 0}
+  footer{margin-top:40px;color:var(--muted);font-size:.8rem;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Media Belajar Interaktif</h1>
+    <p>Kumpulan game edukasi. Pilih salah satu untuk mulai bermain.</p>
+  </header>
+
+  <div class="tools">
+    <input id="cari" type="search" placeholder="Cari game…" autocomplete="off">
+    <span class="count" id="jumlah"></span>
+  </div>
+
+  <div id="daftar"></div>
+  <div class="msg" id="pesan"></div>
+
+  <footer>bintangningwang.github.io</footer>
+</div>
+
+<script>
+/* =====================================================================
+   PENGATURAN
+   ===================================================================== */
+const USERNAME = "bintangningwang";
+
+// true = repo baru yang GitHub Pages-nya aktif otomatis ikut muncul
+const OTOMATIS = true;
+
+// Repo yang TIDAK ingin ditampilkan (misalnya repo halaman ini sendiri)
+const SEMBUNYIKAN = [
+  "bintangningwang.github.io",
+  "lkpd-bmc", "rag-gap-matrix-kesehatan", "beitgym", "alistiqomah-purwojati",
+];
+
+/* DAFTAR GAME
+   Untuk menambah: salin satu blok { ... }, lalu ganti isinya.
+   - repo     : nama repo di GitHub (huruf besar/kecil harus sama)
+   - kategori : game dengan kategori sama akan dikelompokkan jadi satu
+   - urutan   : angka kecil tampil lebih dulu dalam kategorinya
+   Repo baru yang belum ada di sini tetap muncul otomatis di kategori "Lainnya". */
+const DAFTAR = [
+  { repo: "CyberMon",        judul: "Cybermon: Penjaga Siber", kategori: "CyberGame", babak: "Babak 1", urutan: 1, icon: "🛡️",
+    desc: "Belajar keamanan siber sambil mengumpulkan Cybermon. 8 zona dari Awam sampai Expert." },
+  { repo: "LenteraCyber",    judul: "LenteraCyber",            kategori: "CyberGame", babak: "Babak 2", urutan: 2, icon: "🕯️",
+    desc: "Lanjutan Cybermon: jadi Lontar, pecahkan teka-teki siber di Dunia Bayangan. Ada sertifikat." },
+  { repo: "RakitCahaya",     judul: "Rakit Cahaya",            kategori: "FiberGame", babak: "Babak 1", urutan: 1, icon: "💡",
+    desc: "Petualangan FTTH untuk SMK Fase F (TKJ), Bab 1–6." },
+  { repo: "FiberGameBabak2", judul: "Proyek Nyata",            kategori: "FiberGame", babak: "Babak 2", urutan: 2, icon: "🔧",
+    desc: "Lanjutan Rakit Cahaya: terapkan FTTH di proyek nyata." },
+];
+/* ===================================================================== */
+
+const $ = (id) => document.getElementById(id);
+let semua = [];
+
+const urlRepo = (repo) => `https://${USERNAME}.github.io/${repo}/`;
+
+function rapikanNama(s) {
+  return s.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_]+/g, " ");
+}
+
+async function ambilRepoGithub() {
+  const res = await fetch(`https://api.github.com/users/${USERNAME}/repos?per_page=100&sort=created`);
+  if (!res.ok) throw new Error(res.status);
+  const repos = await res.json();
+  return repos.filter((r) => r.has_pages && !r.fork);
+}
+
+async function susunDaftar() {
+  const terdaftar = DAFTAR.map((d) => ({ ...d, url: d.url || urlRepo(d.repo) }));
+  if (!OTOMATIS) return terdaftar;
+
+  try {
+    const repos = await ambilRepoGithub();
+    const sudahAda = new Set(DAFTAR.map((d) => d.repo.toLowerCase()));
+    const sembunyi = new Set(SEMBUNYIKAN.map((s) => s.toLowerCase()));
+    const baru = repos
+      .filter((r) => !sudahAda.has(r.name.toLowerCase()) && !sembunyi.has(r.name.toLowerCase()))
+      .map((r) => ({
+        repo: r.name, judul: rapikanNama(r.name), kategori: "Lainnya",
+        desc: r.description || "", icon: "🎮", urutan: 99, url: urlRepo(r.name),
+      }));
+    return [...terdaftar, ...baru];
+  } catch {
+    return terdaftar;   // kalau GitHub API sedang tidak bisa diakses, tetap tampilkan daftar manual
+  }
+}
+
+function buatKartu(item) {
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const icon = document.createElement("div");
+  icon.className = "icon"; icon.textContent = item.icon || "🎮";
+  card.appendChild(icon);
+
+  if (item.babak) {
+    const b = document.createElement("div");
+    b.className = "babak"; b.textContent = item.babak;
+    card.appendChild(b);
+  }
+
+  const a = document.createElement("a");
+  a.className = "title"; a.href = item.url; a.target = "_blank"; a.rel = "noopener";
+  a.textContent = item.judul;
+  card.appendChild(a);
+
+  const d = document.createElement("div");
+  d.className = "desc"; d.textContent = item.desc || "";
+  card.appendChild(d);
+
+  const row = document.createElement("div");
+  row.className = "row";
+  const buka = document.createElement("a");
+  buka.className = "btn open"; buka.href = item.url; buka.target = "_blank"; buka.rel = "noopener";
+  buka.textContent = "Mainkan";
+  const salin = document.createElement("button");
+  salin.className = "btn copy"; salin.textContent = "Salin link";
+  salin.onclick = async () => {
+    try { await navigator.clipboard.writeText(item.url); salin.textContent = "Tersalin ✓"; }
+    catch { prompt("Salin link ini:", item.url); }
+    setTimeout(() => (salin.textContent = "Salin link"), 1500);
+  };
+  row.append(buka, salin);
+  card.appendChild(row);
+  return card;
+}
+
+function tampilkan(list) {
+  const el = $("daftar");
+  el.innerHTML = "";
+
+  const kelompok = {};
+  list.forEach((i) => (kelompok[i.kategori || "Lainnya"] ??= []).push(i));
+  const urutanKategori = Object.keys(kelompok).sort((a, b) =>
+    (a === "Lainnya") - (b === "Lainnya") || a.localeCompare(b, "id"));
+
+  urutanKategori.forEach((kat) => {
+    const h = document.createElement("h2");
+    h.textContent = kat;
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    kelompok[kat]
+      .sort((a, b) => (a.urutan ?? 99) - (b.urutan ?? 99) || a.judul.localeCompare(b.judul, "id"))
+      .forEach((item) => grid.appendChild(buatKartu(item)));
+    el.append(h, grid);
+  });
+
+  $("jumlah").textContent = `${list.length} game`;
+  $("pesan").textContent = list.length ? "" : "Tidak ada game yang cocok.";
+}
+
+function saring() {
+  const q = $("cari").value.trim().toLowerCase();
+  tampilkan(q ? semua.filter((i) =>
+    [i.judul, i.desc, i.kategori, i.babak, i.repo].join(" ").toLowerCase().includes(q)) : semua);
+}
+
+(async function mulai() {
+  semua = await susunDaftar();
+  tampilkan(semua);
+  $("cari").addEventListener("input", saring);
+})();
+</script>
+</body>
+</html>
